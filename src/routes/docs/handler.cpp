@@ -39,9 +39,9 @@ void handleDocs() {
 </html>
 )rawliteral";
 
-  server.send(200, "text/html", html);
+  sendResponse(200, "text/html", html);
 }
 
 void handleOpenApiYaml() {
-  server.send(200, "text/yaml", OPENAPI_SPEC_YAML);
+  sendResponse(200, "text/yaml", OPENAPI_SPEC_YAML);
 }

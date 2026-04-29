@@ -43,11 +43,17 @@ extern unsigned long sequence_started_at_ms;
 extern bool sequence_active;
 extern int active_action_counts[];
 extern bool pump_states[];
+extern bool http_server_started;
+extern bool mdns_started;
 extern unsigned long last_wifi_reconnect_attempt_ms;
 extern unsigned long last_heartbeat_ms;
 
 // --- Helper Functions ---
+bool isPortalServerActive();
+void sendResponse(int status_code, const char* content_type, const String& body);
+void sendResponse(int status_code, const char* content_type, const char* body);
 void sendJson(int status_code, const String& body);
+void ensureNetworkServices();
 void populateStatusDocument(JsonDocument& doc);
 String buildStatusJson();
 bool isValidPumpIndex(size_t pump_index);

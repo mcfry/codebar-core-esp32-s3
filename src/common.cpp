@@ -3,10 +3,10 @@
 // --- Constants ---
 const unsigned long serial_wait_timeout_ms = 3000;
 const unsigned long max_action_duration_ms = 500000;
-const unsigned long wifi_manager_portal_timeout_s = 180;
+const unsigned long wifi_manager_portal_timeout_s = 0;
 const unsigned long wifi_reconnect_interval_ms = 15000;
 const unsigned long heartbeat_interval_ms = 60000;
-const size_t max_pumps = 4;
+const size_t max_pumps = 8;
 const size_t max_actions = 16;
 
 const char* device_name = "codebar-core";
@@ -16,7 +16,8 @@ const char* wifi_manager_ap_password = "codebar123";
 const int PUMP_ON = LOW;
 const int PUMP_OFF = HIGH;
 
-const int pump_pins[max_pumps] = {4, -1, -1, -1};
+// NOTE: may be able to send OTA update to set these via webapp to avoid hardset
+const int pump_pins[max_pumps] = {4, 5, 6, 7, 15, 16, 17, -1};
 
 // --- Global State ---
 WebServer server(80);
@@ -28,15 +29,60 @@ unsigned long sequence_started_at_ms = 0;
 bool sequence_active = false;
 int active_action_counts[max_pumps] = {0};
 bool pump_states[max_pumps] = {false};
+bool http_server_started = false;
+bool mdns_started = false;
 unsigned long last_wifi_reconnect_attempt_ms = 0;
 unsigned long last_heartbeat_ms = 0;
 
-// --- Shared Helper Functions ---
-void sendJson(int status_code, const String& body) {
+// Shared Helper Functions
+
+// Checks whether WiFiManager is running any embedded setup portal
+bool isPortalServerActive() {
+  return wifi_manager.server != nullptr &&
+    (wifi_manager.getConfigPortalActive() || wifi_manager.getWebPortalActive());
+}
+
+void sendResponse(int status_code, const char* content_type, const String& body) {
   server.sendHeader("Access-Control-Allow-Origin", "*");
   server.sendHeader("Access-Control-Allow-Methods", "GET,POST,OPTIONS");
   server.sendHeader("Access-Control-Allow-Headers", "Content-Type");
-  server.send(status_code, "application/json", body);
+  server.send(status_code, content_type, body);
+}
+
+void sendResponse(int status_code, const char* content_type, const char* body) {
+  server.sendHeader("Access-Control-Allow-Origin", "*");
+  server.sendHeader("Access-Control-Allow-Methods", "GET,POST,OPTIONS");
+  server.sendHeader("Access-Control-Allow-Headers", "Content-Type");
+  server.send(status_code, content_type, body);
+}
+
+void sendJson(int status_code, const String& body) {
+  sendResponse(status_code, "application/json", body);
+}
+
+// Verifies both HTTP Server and mDNS responder are running while connected
+void ensureNetworkServices() {
+  if (WiFi.status() != WL_CONNECTED || isPortalServerActive()) {
+    return;
+  }
+
+  if (!http_server_started) {
+    server.begin();
+    http_server_started = true;
+    Serial.println("HTTP API server started");
+  }
+
+  if (!mdns_started) {
+    if (MDNS.begin(device_name)) {
+      MDNS.addService("http", "tcp", 80);
+      mdns_started = true;
+      Serial.print("mDNS responder started at http://");
+      Serial.print(device_name);
+      Serial.println(".local");
+    } else {
+      Serial.println("mDNS startup failed, will retry on the next loop");
+    }
+  }
 }
 
 void appendPumpState(JsonArray pumps_array, size_t pump_index) {
@@ -69,6 +115,8 @@ void appendPumpState(JsonArray pumps_array, size_t pump_index) {
   pump["active_actions"] = active_action_counts[pump_index];
 }
 
+// Aggregates WiFi status, system constraints, and the states
+// of all individual hardware pumps
 void populateStatusDocument(JsonDocument& doc) {
   size_t configured_count = 0;
   for (size_t i = 0; i < max_pumps; i++) {
@@ -110,8 +158,13 @@ bool isValidPumpIndex(size_t pump_index) {
 
 void writePumpPin(size_t pump_index, bool turn_on) {
   if (!isValidPumpIndex(pump_index)) return;
+  bool previous_state = pump_states[pump_index];
   pump_states[pump_index] = turn_on;
   digitalWrite(pump_pins[pump_index], turn_on ? PUMP_ON : PUMP_OFF);
+  if (previous_state == turn_on) {
+    return;
+  }
+
   Serial.print("Pump ");
   Serial.print(pump_index + 1);
   Serial.println(turn_on ? " state: ON" : " state: OFF");

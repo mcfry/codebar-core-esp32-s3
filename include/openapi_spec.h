@@ -48,6 +48,21 @@ paths:
         '200':
           description: OK
 
+  /wifi:
+    get:
+      summary: Open WiFi Management
+      description: Starts the WiFiManager management UI on a separate port and redirects the browser there.
+      responses:
+        '302':
+          description: Redirect to the WiFi management UI
+        '503':
+          description: Device is not currently connected to WiFi
+    options:
+      summary: CORS preflight
+      responses:
+        '200':
+          description: OK
+
   /sequence:
     post:
       summary: Execute Sequence

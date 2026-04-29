@@ -5,6 +5,7 @@ void handleRoot() {
   doc["name"] = device_name;
 
   JsonArray routes = doc["routes"].to<JsonArray>();
+  routes.add("GET /wifi");
   routes.add("GET /status");
   routes.add("POST /sequence");
   routes.add("POST /stop");
