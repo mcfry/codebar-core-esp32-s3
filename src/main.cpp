@@ -7,7 +7,7 @@ extern void handleStop();
 extern void handleOptions();
 extern void handleNotFound();
 extern void handleDocs();
-extern void handleOpenApiYaml();
+extern void handleOpenApiJson();
 
 extern void updateScheduledActions();
 
@@ -110,7 +110,7 @@ void configureRoutes(WebServer& http_server, bool include_root, bool include_not
   http_server.on("/sequence", HTTP_POST, handleSequence);
   http_server.on("/stop", HTTP_POST, handleStop);
   http_server.on("/docs", HTTP_GET, handleDocs);
-  http_server.on("/openapi.yaml", HTTP_GET, handleOpenApiYaml);
+  http_server.on("/openapi.json", HTTP_GET, handleOpenApiJson);
   http_server.on("/wifi", HTTP_OPTIONS, handleOptions);
   http_server.on("/status", HTTP_OPTIONS, handleOptions);
   http_server.on("/sequence", HTTP_OPTIONS, handleOptions);
@@ -161,6 +161,7 @@ void connectToWifi() {
 void configurePumpPins() {
   for (size_t pump_index = 0; pump_index < max_pumps; ++pump_index) {
     if (!isValidPumpIndex(pump_index)) continue;
+    digitalWrite(pump_pins[pump_index], PUMP_OFF);
     pinMode(pump_pins[pump_index], OUTPUT);
     writePumpPin(pump_index, false);
   }
