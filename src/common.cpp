@@ -158,12 +158,14 @@ bool isValidPumpIndex(size_t pump_index) {
 
 void writePumpPin(size_t pump_index, bool turn_on) {
   if (!isValidPumpIndex(pump_index)) return;
+  
   bool previous_state = pump_states[pump_index];
-  pump_states[pump_index] = turn_on;
-  digitalWrite(pump_pins[pump_index], turn_on ? PUMP_ON : PUMP_OFF);
   if (previous_state == turn_on) {
     return;
   }
+
+  pump_states[pump_index] = turn_on;
+  digitalWrite(pump_pins[pump_index], turn_on ? PUMP_ON : PUMP_OFF);
 
   Serial.print("Pump ");
   Serial.print(pump_index + 1);
